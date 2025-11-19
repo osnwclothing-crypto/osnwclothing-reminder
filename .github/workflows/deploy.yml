@@ -1,0 +1,42 @@
+name: Deploy
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install supabase CLI
+        run: |
+          curl -L https://github.com/supabase/cli/releases/latest/download/supabase_$(uname -s)_$(uname -m).tar.gz | tar xz -C /usr/local/bin supabase
+      - name: Authenticate supabase
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase login --access-token $SUPABASE_ACCESS_TOKEN
+      - name: Push DB migrations
+        env:
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: supabase db push --project-ref $SUPABASE_PROJECT_REF --migrations-dir supabase/migrations
+      - name: Deploy Functions
+        env:
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: supabase functions deploy --project-ref $SUPABASE_PROJECT_REF --no-verify --source supabase/functions
+      - name: Post-deploy smoke test
+        env:
+          E2E_FUNCTION_BASE_URL: ${{ secrets.E2E_FUNCTION_BASE_URL }}
+        run: |
+          if [ -z "$E2E_FUNCTION_BASE_URL" ]; then
+            echo "E2E_FUNCTION_BASE_URL not set; skipping post-deploy smoke";
+          else
+            npm ci
+            npm run e2e-smoke
+          fi
+      - name: Success
+        run: echo "Deployed migrations and functions"
