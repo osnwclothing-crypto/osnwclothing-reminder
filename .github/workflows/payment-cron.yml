@@ -1,0 +1,30 @@
+name: Pending Order Reminder
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # Runs every 6 hours
+  workflow_dispatch:        # Allows manual runs
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v3
+
+      - name: Install Supabase CLI
+        run: |
+          curl -L https://github.com/supabase/cli/releases/latest/download/supabase_1.173.8_linux_amd64.tar.gz -o supabase.tar.gz
+          tar -xzf supabase.tar.gz
+          sudo mv supabase /usr/local/bin/
+
+      - name: Trigger Reminder Function
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          REMINDER_KEY: ${{ secrets.REMINDER_FUNCTION_KEY }}
+        run: |
+          curl -X POST "$SUPABASE_URL/functions/v1/reminder-payment" \
+            -H "Authorization: Bearer $REMINDER_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"run": true}'
