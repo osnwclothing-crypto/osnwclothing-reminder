@@ -1,17 +1,22 @@
 name: Pending Payment Reminder
 
 on:
-  schedule:
-    - cron: "0 */6 * * *"   # Runs every 6 hours
   workflow_dispatch:
+  schedule:
+    - cron: "0 */12 * * *"   # Runs every 12 hours
 
 jobs:
-  send-reminder:
+  send-reminders:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Call Supabase Reminder Function
+      - name: Call Supabase Pending Order Reminder Function
         run: |
-          curl -X POST \
-            -H "Authorization: Bearer ${{ secrets.REMINDER_FUNCTION_KEY }}" \
-            "${{ secrets.SUPABASE_URL }}/functions/v1/pending-payment-reminder"
+          echo "Calling: ${{ secrets.REMINDER_FUNCTION_URL }}"
+          curl -sS -o /tmp/response.json -w "HTTP_STATUS=%{http_code}\n" \
+            -X POST "${{ secrets.REMINDER_FUNCTION_URL }}" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+            -d '{}' || exit 1
+
+          echo "Response:"
+          cat /tmp/response.json || true
